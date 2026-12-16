@@ -29,7 +29,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .header { position: sticky; z-index: 20; top: 0; background: rgba(247,245,238,.96); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(21,58,44,.1); }
 .nav-wrap { height: 78px; max-width: 1320px; margin: auto; padding: 0 40px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .brand,.footer-brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-.brand-seal { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; border: 1px solid #c8ab59; color: var(--forest); font-family: "Playfair Display",serif; font-size: 17px; position: relative; }
+.brand-seal { display: block; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #c8ab59; object-fit: cover; background: #fffef9; position: relative; }
 .brand-seal:after { content: "✦"; position: absolute; top: -4px; right: 0; font-size: 10px; color: #b3903b; }
 .brand strong,.brand small,.footer-brand strong,.footer-brand small { display: block; }
 .brand strong,.footer-brand strong { font-family: "Playfair Display",serif; font-size: 14px; letter-spacing: .055em; }
@@ -76,7 +76,8 @@ h1,h2,h3,p { margin-top: 0; }
 .orbit-two { width: 375px; height: 270px; transform: rotate(38deg); }
 .hero-emblem { width: 260px; height: 330px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 29px 12px; border: 1px solid #d7bc73aa; border-radius: 140px 140px 5px 5px; background: linear-gradient(148deg,#ffffff12,#ffffff02); outline: 8px solid #d7bc730b; }
 .emblem-top,.emblem-bottom { color: #e2d096; font-size: 9px; letter-spacing: .2em; }
-.emblem-center { width: 145px; height: 145px; border: 1px solid var(--gold); border-radius: 50%; display: grid; place-items: center; position: relative; background: radial-gradient(circle,#d7bc7320,transparent 70%); }
+.emblem-center { width: 145px; height: 145px; border: 1px solid var(--gold); border-radius: 50%; display: grid; place-items: center; position: relative; background: #fffef9; overflow: hidden; }
+.emblem-center img { width: 100%; height: 100%; object-fit: cover; }
 .emblem-center:before,.emblem-center:after { content:""; position:absolute; inset:9px; border:1px dashed #d7bc7380; border-radius:50%; }
 .emblem-center:after { inset:-8px; border-style:solid; opacity:.5; }
 .emblem-center>span { position:absolute; color:var(--gold);font-size:92px;opacity:.3; }
@@ -155,6 +156,12 @@ h1,h2,h3,p { margin-top: 0; }
 .story-section h2 { margin:11px 0 16px; }
 .story-section p { max-width:590px;color:#6e776d;font-size:12px;line-height:1.9; }
 .story-section .text-arrow { display:inline-block;margin-top:7px; }
+.location-section { display:grid;grid-template-columns:minmax(230px,.75fr) minmax(360px,1.25fr);gap:32px;align-items:center;background:#ece9de; }
+.location-copy h2 { margin:11px 0 14px;font:500 clamp(31px,3.8vw,46px)/1.12 "Playfair Display",serif;letter-spacing:-.03em; }
+.location-copy h2 em { color:#9c803b;font-weight:500; }
+.location-copy p { margin:0 0 20px;color:#657066;font-size:12px;line-height:1.8; }
+.location-map { min-height:330px;overflow:hidden;border:8px solid #fffef9;box-shadow:var(--shadow); }
+.location-map iframe { width:100%;height:330px;display:block;border:0;filter:saturate(.7) contrast(.95); }
 
 .page-banner { padding:68px max(calc((100vw - 1160px)/2),7%) 61px;background:var(--forest);color:white;position:relative;overflow:hidden; }
 .page-banner:after { content:"✳";position:absolute;right:11%;top:-90px;color:#ffffff0b;font-size:310px;line-height:1; }
@@ -350,6 +357,7 @@ h1,h2,h3,p { margin-top: 0; }
   .offer-band { padding:55px 8%; }
   .story-section { grid-template-columns:135px 1fr;gap:25px; }
   .story-mark { width:125px;height:125px;font-size:45px; }
+  .location-section { grid-template-columns:1fr;gap:24px; }
   .page-banner { padding:55px 7%; }
   .catalog-layout { grid-template-columns:1fr; }
   .filter-sidebar { position:static;display:flex;gap:7px;padding:12px;overflow:auto;white-space:nowrap; }

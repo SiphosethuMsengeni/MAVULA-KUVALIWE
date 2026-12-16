@@ -3,9 +3,9 @@ import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { business, initialCategories, seedProducts } from "./data/catalog.js";
 
 const STORAGE = {
-  products: "mavula-catalog-products-v1",
-  categories: "mavula-catalog-categories-v1",
-  cart: "mavula-catalog-cart-v1"
+  products: "mavula-catalog-products-v2",
+  categories: "mavula-catalog-categories-v2",
+  cart: "mavula-catalog-cart-v2"
 };
 const money = (value) => value == null ? "Price to confirm" : `R ${Number(value).toLocaleString("en-ZA")}`;
 const readStored = (key, fallback) => {
@@ -48,7 +48,7 @@ function Header({ cartCount, onCart }) {
       <div className="announcement"><span>✦</span> ROOTED IN TRADITION · GUGULETHU, CAPE TOWN <span>✦</span></div>
       <div className="nav-wrap">
         <Link to="/" className="brand" onClick={closeMenu}>
-          <span className="brand-seal">MK</span>
+          <img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvalive logo" />
           <span><strong>MAVULA <i>KUVALIVE</i></strong><small>IXHWELE LEMVELI · EST. 2025</small></span>
         </Link>
         <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>☰</button>
@@ -57,6 +57,7 @@ function Header({ cartCount, onCart }) {
           <NavLink to="/catalog" onClick={closeMenu}>Shop all</NavLink>
           <a href="/#categories" onClick={closeMenu}>Categories</a>
           <a href="/#story" onClick={closeMenu}>Our story</a>
+          <a href="/#location" onClick={closeMenu}>Directions</a>
           <NavLink className="admin-link" to="/admin" onClick={closeMenu}>Manage store</NavLink>
           <button className="bag-button" onClick={() => { onCart(); closeMenu(); }} aria-label={`Open basket with ${cartCount} items`}>
             Basket <span className="bag-count">{cartCount}</span>
@@ -181,7 +182,7 @@ function Home({ products, categories, onAdd, onDetails }) {
         </div>
         <div className="hero-art" aria-label="Mavula Kuvalive botanical brand illustration">
           <div className="hero-sun" /><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
-          <div className="hero-emblem"><span className="emblem-top">MAVULA KUVALIVE</span><div className="emblem-center"><span>✳</span><b>MK</b></div><span className="emblem-bottom">IXHWELE LEMVELI</span></div>
+          <div className="hero-emblem"><span className="emblem-top">MAVULA KUVALIVE</span><div className="emblem-center"><img src="/images/business-logo.png" alt="Mavula Kuvalive business logo" /></div><span className="emblem-bottom">IXHWELE LEMVELI</span></div>
           <span className="hero-stamp stamp-one">ROOTED<br />IN CARE</span><span className="hero-stamp stamp-two">EST.<br />2025</span>
         </div>
         <div className="hero-bottom-line"><span>TRADITION</span><span>✦</span><span>COMMUNITY</span><span>✦</span><span>CARE</span></div>
@@ -215,6 +216,24 @@ function Home({ products, categories, onAdd, onDetails }) {
       </section>
 
       <section className="section story-section" id="story"><div className="story-mark">MK</div><div><span className="eyebrow">OUR ROOTS · GUGULETHU</span><h2>Tradition, shared<br /><em>with a warm welcome.</em></h2><p>Mavula Kuvalive is a traditional herbalist in Gugulethu. Browse our advertised products and visit options, then message us to check current availability and make arrangements.</p><Link className="text-arrow" to="/catalog">Explore the catalogue ↗</Link></div></section>
+
+      <section className="section location-section" id="location">
+        <div className="location-copy">
+          <span className="eyebrow">FIND US</span>
+          <h2>Visit us in <em>Gugulethu.</em></h2>
+          <p>{business.address}</p>
+          <a className="button button-dark" href={business.mapsUrl} target="_blank" rel="noreferrer">Get directions <span>↗</span></a>
+        </div>
+        <div className="location-map">
+          <iframe
+            src={business.mapsEmbedUrl}
+            title="Mavula Kuvalive location"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </div>
+      </section>
     </main>
   );
 }
@@ -347,7 +366,7 @@ function Admin({ products, setProducts, categories, setCategories }) {
 }
 
 function Footer() {
-  return <footer className="footer"><div className="footer-main"><div className="footer-brand"><span className="brand-seal">MK</span><span><strong>MAVULA KUVALIVE</strong><small>IXHWELE LEMVELI</small></span></div><p>Tradition, shared with a warm welcome.<br />Gugulethu · Cape Town</p><div className="footer-contact"><a href={`tel:+27210109147`}>Call {business.phone}</a><a href={`https://wa.me/${business.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp {business.whatsappDisplay} ↗</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MAVULA KUVALIVE</span><span>{business.address}</span><NavLink to="/admin">Store management</NavLink></div></footer>;
+  return <footer className="footer"><div className="footer-main"><div className="footer-brand"><img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvalive logo" /><span><strong>MAVULA KUVALIVE</strong><small>IXHWELE LEMVELI</small></span></div><p>Tradition, shared with a warm welcome.<br />Gugulethu · Cape Town</p><div className="footer-contact"><a href={`tel:+27210109147`}>Call {business.phone}</a><a href={`https://wa.me/${business.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp {business.whatsappDisplay} ↗</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MAVULA KUVALIVE</span><span>{business.address}</span><NavLink to="/admin">Store management</NavLink></div></footer>;
 }
 
 export default function App() {
