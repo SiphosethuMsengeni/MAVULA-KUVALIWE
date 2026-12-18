@@ -1,28 +1,74 @@
-# Mavula Kuvalive Catalogue
+# Mavula Kuvalive
 
-A responsive React storefront and product catalogue for Mavula Kuvalive. Customers can browse and search products, filter by collection, build a basket, and prepare an order for WhatsApp. The store dashboard supports editing products and collections in the current browser.
+Responsive React storefront for the Mavula Kuvalive botanical wellness business, with an Express REST API and a PostgreSQL/Prisma persistence layer.
 
-## Run locally
+## Current functionality
 
-1. Install Node.js LTS.
-2. In this directory, run `npm install`.
-3. Start the development server with `npm run dev`, then open http://localhost:5173.
+- Browse, search, and sort the supplied catalogue; products with unconfirmed prices cannot be ordered.
+- Persistent browser cart and responsive product/category pages.
+- Server-validated guest order requests, server-calculated totals, stock checks, privacy-consent capture, WhatsApp follow-up, and phone-verified order tracking.
+- Existing enquiry endpoint retained and persisted to PostgreSQL.
+- Privacy and terms pages, security headers, API rate limiting, schema validation, and catalogue/order tests.
+- `/admin` is intentionally disabled until secure, database-backed administration is complete. There is no customer account, payment processing, or AI shopping assistant yet.
 
-To run the production build locally, use `npm run build` followed by `npm start`, then open http://localhost:3000.
+See [docs/api.md](./docs/api.md) for API details.
 
-## Catalogue and store management
+## Requirements and local setup
 
-- `src/data/catalog.js` contains the initial products, advertised prices, categories and business contact settings.
-- Visit `/catalog` to browse, search, filter and view product details.
-- Visit `/admin` to add or edit products, upload a product photo, change prices and availability, feature products, and add or remove collections.
-- The product catalogue, collections and basket are saved to this browser's local storage. Admin changes are not shared across browsers or devices.
-- Items without a clear price are marked for owner confirmation and cannot be added to the basket. Empty categories are shown for future owner updates.
-- Where product photos were not supplied, the site uses branded illustration placeholders. Replace them with actual product photos from the store dashboard.
+- Node.js 20.19 or newer
+- PostgreSQL 14 or newer
 
-## WhatsApp ordering
+```powershell
+npm install
+Copy-Item .env.example .env
+```
 
-The order button prepares a WhatsApp message addressed to `078 940 5925`, including item names, quantities, total, customer contact, and delivery or collection details. Delivery availability and any extra charges should be confirmed directly with the business.
+Set `DATABASE_URL` in `.env` to a PostgreSQL connection string before running migrations or the API. Configure `FRONTEND_ORIGIN` to the frontend origin. Keep all secrets server-side; never use a `VITE_` prefix for secrets.
 
-## Before production use
+Initialize the database and catalogue:
 
-The admin page is a local demo tool with no authentication, backend database, or shared storage. Do not expose it as a production admin dashboard until authentication and a persistent database are added. Product availability and prices should be verified with the business. The existing Express enquiry endpoint remains available for future integration.
+```powershell
+npm run db:generate
+npm run db:migrate -- --name init
+npm run db:seed
+```
+
+Run the API and frontend in separate terminals:
+
+```powershell
+npm run dev:api
+npm run dev
+```
+
+The Vite server proxies `/api` to `http://localhost:3000`. To run the production server locally, build the frontend and start Express:
+
+```powershell
+npm run build
+npm start
+```
+
+## Catalogue source and data
+
+- `src/data/catalog.js` holds the business-provided starter catalogue, category grouping, contact information, and source-listed variants. Unclear prices remain unpriced and flagged for confirmation; do not infer price, product benefits, or ingredients.
+- `prisma/seed.js` inserts the starter catalogue without overwriting existing database records. It does not delete database products.
+- Product imagery supplied with the repository remains under `public/images/`. Illustrations are used where the business has not supplied a product photo.
+- The database is the source of truth for catalogue/order API operations. Without a configured database, the storefront shows the starter list with an API warning and cannot record orders.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite development server |
+| `npm run dev:api` | Express API with Node watch mode |
+| `npm run build` | Production frontend build |
+| `npm start` | Express server and built frontend |
+| `npm test` | API validation and order-service tests |
+| `npm run db:generate` | Generate Prisma Client |
+| `npm run db:migrate -- --name <name>` | Apply a development migration |
+| `npm run db:seed` | Insert starter categories/products without overwriting |
+
+## Deployment status
+
+The frontend is compatible with Vercel. The Express API must run on a Node.js host, with a managed PostgreSQL database accessible to it; configure the frontend API URL and backend CORS origin for the deployed domains. Apply migrations and seed the catalogue before enabling order submissions. `.env.example` contains placeholders only.
+
+No live database, admin credentials, AI key, cloud image storage, payment provider, or production API host is configured by this repository yet. Do not treat an order request as accepted for fulfilment or as paid until the business confirms it.

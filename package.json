@@ -2,19 +2,43 @@
   "name": "mavula-kuvalive-catalogue",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "description": "Mavula Kuvalive online catalogue and WhatsApp ordering site",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "dev:api": "node --watch server.js",
     "build": "vite build",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "node prisma/seed.js",
     "start": "node server.js",
+    "test": "node --test",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@vitejs/plugin-react": "^4.4.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1",
+    "supertest": "^7.1.1"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
   }
 }
