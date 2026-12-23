@@ -14,7 +14,7 @@ app.get("*", (req, res, next) => {
 });
 
 const server = app.listen(config.PORT, () => {
-  console.log(`Mavula Kuvalive server listening on port ${config.PORT}`);
+  console.log(`Mavula Kuvaliwe server listening on port ${config.PORT}`);
 });
 
 const close = async () => {

@@ -21,7 +21,7 @@ const product = (id, name, category, price, options = {}) => ({
   available: price !== null,
   featured: false,
   image: "",
-  description: "Listed in the Mavula Kuvalive price sheet. Please contact us to confirm product details and availability.",
+  description: "Listed in the Mavula Kuvaliwe price sheet. Please contact us to confirm product details and availability.",
   ...options
 });
 
@@ -182,7 +182,7 @@ export const seedProducts = [
 ];
 
 export const business = {
-  name: "MAVULA KUVALIVE",
+  name: "MAVULA KUVALIWE",
   phone: "021 010 9147",
   whatsapp: "27789405925",
   whatsappDisplay: "078 940 5925",
