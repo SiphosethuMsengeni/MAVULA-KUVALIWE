@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizePhone } from "../../shared/phone.js";
 
 const phoneSchema = z.string()
   .trim()
@@ -6,9 +7,14 @@ const phoneSchema = z.string()
   .max(25)
   .regex(/^[+0-9][0-9\s()-]+$/);
 
+const orderPhoneSchema = z.string()
+  .trim()
+  .max(25)
+  .refine((value) => normalizePhone(value) !== null, "Please enter a valid phone number.");
+
 export const createOrderSchema = z.object({
-  customerName: z.string().trim().min(2).max(100),
-  customerPhone: phoneSchema,
+  customerName: z.string().trim().min(2, "Please enter your full name.").max(100, "That name is too long."),
+  customerPhone: orderPhoneSchema,
   customerEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
   fulfilment: z.enum(["COLLECTION", "DELIVERY"]),
   deliveryAddress: z.string().trim().max(500).optional(),
@@ -29,6 +35,6 @@ export const createOrderSchema = z.object({
 });
 
 export const trackOrderSchema = z.object({
-  orderNumber: z.string().trim().min(6).max(40),
+  orderNumber: z.string().trim().min(6).max(40).transform((value) => value.replace(/\s/g, "").toUpperCase()),
   phone: phoneSchema
 });

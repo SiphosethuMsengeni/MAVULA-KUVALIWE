@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { requireDatabase } from "../db.js";
+import { normalizePhone, phoneLookupVariants } from "../../shared/phone.js";
 
-const normalizePhone = (phone) => phone.replace(/\D/g, "");
 const makeOrderNumber = () => `MK-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(5).toString("hex").toUpperCase()}`;
 
 export async function createOrder(input, client) {
@@ -79,7 +79,7 @@ export async function trackOrder(input, client) {
   const order = await db.order.findFirst({
     where: {
       orderNumber: input.orderNumber,
-      customerPhone: normalizePhone(input.phone)
+      customerPhone: { in: phoneLookupVariants(input.phone) }
     },
     select: {
       orderNumber: true,
