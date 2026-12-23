@@ -1,27 +1,45 @@
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const REQUEST_TIMEOUT_MS = 15000;
+
+export class ApiError extends Error {
+  constructor(message, { status = 0, code = null, details = [] } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+const UNAVAILABLE = "The store service is not responding right now.";
 
 export async function apiRequest(path, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response;
+  let body = null;
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...options,
+      signal: controller.signal,
       headers: {
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...options.headers
       }
     });
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) body = await response.json();
   } catch {
-    throw new Error("We couldn't connect to the store service. Please try again or contact the business on WhatsApp.");
+    throw new ApiError(UNAVAILABLE);
+  } finally {
+    clearTimeout(timer);
   }
-  const contentType = response.headers.get("content-type") || "";
-  const body = contentType.includes("application/json") ? await response.json() : null;
 
   if (!response.ok) {
-    throw new Error(body?.error?.message || "The service is temporarily unavailable. Please try again or contact us on WhatsApp.");
+    const { code, message, details } = body?.error || {};
+    throw new ApiError(message || UNAVAILABLE, { status: response.status, code, details });
   }
-  if (!body) {
-    throw new Error("The service returned an unexpected response. Please try again.");
-  }
+  if (!body) throw new ApiError(UNAVAILABLE);
   return body;
 }
 
