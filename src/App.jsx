@@ -3,7 +3,8 @@ import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { business, initialCategories, seedProducts } from "./data/catalog.js";
 import { apiRequest, fetchCatalog } from "./api/client.js";
 import { normalizePhone } from "./shared/phone.js";
-import { buildOrderMessage, isServiceUnavailable, statusLabel, whatsappUrl } from "./shared/order-messages.js";
+import { allowsWhatsAppFallback, buildOrderMessage, classifyApiError, findOrderProblem, statusLabel, whatsappUrl } from "./shared/order-messages.js";
+import { clearPendingOrder, pendingOrderKey } from "./shared/pending-order.js";
 
 const STORAGE = {
   cart: "mavula-catalog-cart-v2"
@@ -130,27 +131,23 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
   const [submissionError, setSubmissionError] = useState("");
   const [submittedOrder, setSubmittedOrder] = useState(null);
   const [fallbackUrl, setFallbackUrl] = useState("");
+  const [alreadyReceived, setAlreadyReceived] = useState(false);
   const items = cart.map((entry) => ({ ...entry, product: products.find((item) => item.id === entry.id) })).filter((entry) => entry.product);
   const total = items.reduce((sum, item) => sum + (Number(item.product.price) || 0) * item.quantity, 0);
   const updateCustomer = (event) => {
     setCustomer({ ...customer, [event.target.name]: event.target.value });
     setSubmissionError("");
     setFallbackUrl("");
+    setAlreadyReceived(false);
   };
   const submitOrder = async (event) => {
     event.preventDefault();
     setSubmissionError("");
     setFallbackUrl("");
-    if (customer.name.trim().length < 2) {
-      setSubmissionError("Please enter your full name.");
-      return;
-    }
-    if (!normalizePhone(customer.phone)) {
-      setSubmissionError("Please enter a valid WhatsApp number, for example 082 123 4567 or +27 82 123 4567.");
-      return;
-    }
-    if (customer.fulfilment === "Delivery" && !customer.address.trim()) {
-      setSubmissionError("Please enter a delivery address.");
+    setAlreadyReceived(false);
+    const problem = findOrderProblem(items, customer);
+    if (problem) {
+      setSubmissionError(problem);
       return;
     }
     setSubmitting(true);
@@ -159,6 +156,7 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
       const result = await apiRequest("/api/v1/orders", {
         method: "POST",
         body: JSON.stringify({
+          idempotencyKey: pendingOrderKey(),
           customerName: customer.name,
           customerPhone: customer.phone,
           fulfilment: customer.fulfilment === "Delivery" ? "DELIVERY" : "COLLECTION",
@@ -170,16 +168,22 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
       });
       const order = result.order;
       if (!order?.orderNumber) throw new Error("Missing order reference.");
+      clearPendingOrder();
       setSubmittedOrder({
         ...order,
         whatsappUrl: whatsappUrl(business.whatsapp, message(order.orderNumber, order.total))
       });
       onOrderCreated();
     } catch (error) {
-      if (isServiceUnavailable(error)) {
+      const kind = classifyApiError(error);
+      if (allowsWhatsAppFallback(error)) {
+        if (kind === "missing") console.error("Order service not found. Check the deployment and VITE_API_BASE_URL.", error.status);
         setFallbackUrl(whatsappUrl(business.whatsapp, message(null, total)));
-      } else {
+      } else if (kind === "rejected") {
+        setAlreadyReceived(error.code === "ORDER_ALREADY_RECEIVED");
         setSubmissionError(error.details?.[0]?.message || error.message);
+      } else {
+        setSubmissionError(`We couldn't place your order. Please try again, or call us on ${business.phone}.`);
       }
     } finally {
       setSubmitting(false);
@@ -219,8 +223,9 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
           <div className="checkout-total"><span>Order total</span><strong>{money(total)}</strong></div>
           <label className="consent-row"><input type="checkbox" checked={privacyConsent} onChange={(event) => setPrivacyConsent(event.target.checked)} required /><span>I agree to the handling of my information described in the <Link to="/privacy" target="_blank">Privacy Notice</Link>.</span></label>
           {submissionError && <p className="form-error" role="alert">{submissionError}</p>}
+          {alreadyReceived && <button className="back-link" type="button" onClick={() => { clearPendingOrder(); setAlreadyReceived(false); setSubmissionError(""); }}>This is a separate new order</button>}
           {fallbackUrl && <div className="order-fallback" role="alert">
-            <p className="form-error">We couldn't confirm your order online. Send it to us on WhatsApp instead. It is only sent once you press send in WhatsApp.</p>
+            <p className="form-error">We couldn't confirm your order online. Send it to us on WhatsApp instead. It is only sent once you press send in WhatsApp. Trying Submit again will not create a second online order.</p>
             <a className="button button-whatsapp button-wide" href={fallbackUrl} target="_blank" rel="noreferrer">Send order on WhatsApp ↗</a>
           </div>}
           <button className="button button-whatsapp button-wide" type="submit" disabled={submitting || !privacyConsent}>{submitting ? "Submitting order request…" : "Submit order request"}</button>
@@ -350,17 +355,24 @@ function OrderTracking() {
     setError("");
     setOffline(false);
     setOrder(null);
+    if (!normalizePhone(form.phone)) {
+      setError("Please enter a valid phone number, for example 082 123 4567 or +27 82 123 4567.");
+      setLoading(false);
+      return;
+    }
     try {
       const params = new URLSearchParams(form);
       setOrder(await apiRequest(`/api/v1/orders/track?${params.toString()}`));
     } catch (requestError) {
-      if (isServiceUnavailable(requestError)) {
+      if (allowsWhatsAppFallback(requestError)) {
         setOffline(true);
         setError("Order tracking is unavailable right now. Please ask us about your order on WhatsApp.");
       } else if (requestError.code === "ORDER_NOT_FOUND") {
         setError("We couldn't find that order. Check the order reference and use the phone number you gave at checkout.");
-      } else {
+      } else if (classifyApiError(requestError) === "rejected") {
         setError("Please check your order reference and phone number.");
+      } else {
+        setError(`We couldn't check your order. Please try again, or call us on ${business.phone}.`);
       }
     } finally {
       setLoading(false);
@@ -472,6 +484,7 @@ export default function App() {
   };
   const changeQuantity = (id, quantity) => setCart((current) => quantity <= 0 ? current.filter((item) => item.id !== id) : current.map((item) => item.id === id ? { ...item, quantity } : item));
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  useEffect(() => { if (cartCount === 0) clearPendingOrder(); }, [cartCount]);
   const detailsCategory = categories.find((item) => item.id === activeProduct?.category);
   const clearCartAfterOrder = () => setCart([]);
   return <>

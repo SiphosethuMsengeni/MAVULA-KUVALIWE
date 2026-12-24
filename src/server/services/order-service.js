@@ -1,11 +1,60 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { requireDatabase } from "../db.js";
 import { normalizePhone, phoneLookupVariants } from "../../shared/phone.js";
 
 const makeOrderNumber = () => `MK-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(5).toString("hex").toUpperCase()}`;
 
+const orderSummary = { orderNumber: true, status: true, total: true, createdAt: true };
+
+// Fingerprint of what was ordered, built from the values as they are stored.
+function fingerprint(input) {
+  const content = [
+    input.customerName,
+    normalizePhone(input.customerPhone),
+    input.customerEmail || "",
+    input.fulfilment,
+    input.fulfilment === "DELIVERY" ? input.deliveryAddress : "",
+    input.notes || "",
+    input.items.map(({ productId, quantity }) => `${productId}:${quantity}`).sort()
+  ];
+  return createHash("sha256").update(JSON.stringify(content)).digest("hex");
+}
+
+async function findEarlierOrder(db, key, hash) {
+  const earlier = await db.order.findUnique({
+    where: { idempotencyKey: key },
+    select: { ...orderSummary, idempotencyHash: true }
+  });
+  if (!earlier) return null;
+  const { idempotencyHash, ...order } = earlier;
+  if (idempotencyHash !== hash) {
+    const error = new Error(`We already received order ${order.orderNumber} from this basket, with different details.`);
+    error.status = 409;
+    error.code = "ORDER_ALREADY_RECEIVED";
+    throw error;
+  }
+  return order;
+}
+
+// Returns { order, replayed }. A repeated key never creates an order or takes stock again.
 export async function createOrder(input, client) {
   const db = requireDatabase(client);
+  const hash = fingerprint(input);
+  const earlier = await findEarlierOrder(db, input.idempotencyKey, hash);
+  if (earlier) return { order: earlier, replayed: true };
+
+  try {
+    return { order: await insertOrder(db, input, hash), replayed: false };
+  } catch (error) {
+    // A simultaneous request with the same key may have won: the unique constraint
+    // (or the stock it just took) stops this one, and its transaction is rolled back.
+    const winner = await findEarlierOrder(db, input.idempotencyKey, hash);
+    if (winner) return { order: winner, replayed: true };
+    throw error;
+  }
+}
+
+function insertOrder(db, input, hash) {
   return db.$transaction(async (transaction) => {
     const requestedIds = [...new Set(input.items.map((item) => item.productId))];
     const products = await transaction.product.findMany({
@@ -57,6 +106,8 @@ export async function createOrder(input, client) {
     const order = await transaction.order.create({
       data: {
         orderNumber: makeOrderNumber(),
+        idempotencyKey: input.idempotencyKey,
+        idempotencyHash: hash,
         customerName: input.customerName,
         customerPhone: normalizePhone(input.customerPhone),
         customerEmail: input.customerEmail || null,
@@ -67,7 +118,7 @@ export async function createOrder(input, client) {
         total: subtotal,
         items: { create: orderItems.map(({ stock, ...item }) => item) }
       },
-      select: { orderNumber: true, status: true, total: true, createdAt: true }
+      select: orderSummary
     });
 
     return order;

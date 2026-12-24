@@ -39,7 +39,7 @@ export async function apiRequest(path, options = {}) {
     const { code, message, details } = body?.error || {};
     throw new ApiError(message || UNAVAILABLE, { status: response.status, code, details });
   }
-  if (!body) throw new ApiError(UNAVAILABLE);
+  if (!body) throw new ApiError(UNAVAILABLE, { status: response.status });
   return body;
 }
 

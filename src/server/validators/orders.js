@@ -1,20 +1,16 @@
 import { z } from "zod";
 import { normalizePhone } from "../../shared/phone.js";
 
+// Checkout and tracking share one rule, so a number accepted by one is accepted by the other.
 const phoneSchema = z.string()
-  .trim()
-  .min(7)
-  .max(25)
-  .regex(/^[+0-9][0-9\s()-]+$/);
-
-const orderPhoneSchema = z.string()
   .trim()
   .max(25)
   .refine((value) => normalizePhone(value) !== null, "Please enter a valid phone number.");
 
 export const createOrderSchema = z.object({
+  idempotencyKey: z.string().uuid("Please refresh the page and try again.").transform((value) => value.toLowerCase()),
   customerName: z.string().trim().min(2, "Please enter your full name.").max(100, "That name is too long."),
-  customerPhone: orderPhoneSchema,
+  customerPhone: phoneSchema,
   customerEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
   fulfilment: z.enum(["COLLECTION", "DELIVERY"]),
   deliveryAddress: z.string().trim().max(500).optional(),
