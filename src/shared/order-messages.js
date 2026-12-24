@@ -21,15 +21,18 @@ export function classifyApiError(error) {
 export const allowsWhatsAppFallback = (error) => ["outage", "missing"].includes(classifyApiError(error));
 
 // Checks made in the browser, so they still apply when the server cannot be reached.
-export function findOrderProblem(items, customer) {
+// checkAvailability is off when an earlier attempt may have been saved: that order can
+// itself have taken the last stock, so only the server can tell.
+export function findOrderProblem(items, customer, { checkAvailability = true } = {}) {
   if (customer.name.trim().length < 2 || customer.name.trim().length > 100) return "Please enter your full name (up to 100 characters).";
   if (!normalizePhone(customer.phone) || customer.phone.trim().length > 25) return "Please enter a valid WhatsApp number, for example 082 123 4567 or +27 82 123 4567.";
   if (customer.fulfilment === "Delivery" && !customer.address.trim()) return "Please enter a delivery address.";
   if (customer.address.length > 500 || customer.notes.length > 500) return "Please keep the address and instructions under 500 characters each.";
   if (!items.length || items.length > 30) return "An order can hold between 1 and 30 different products.";
   for (const { product, quantity } of items) {
-    if (!product.available || product.price == null) return `${product.name} is not available to order. Please remove it from your basket.`;
     if (quantity > 50) return `You can order up to 50 of ${product.name}.`;
+    if (!checkAvailability) continue;
+    if (!product.available || product.price == null) return `${product.name} is not available to order. Please remove it from your basket.`;
     if (product.stock != null && quantity > product.stock) return `${product.name} does not have enough stock for this quantity.`;
   }
   return null;

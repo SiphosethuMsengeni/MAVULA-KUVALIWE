@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { createApp } from "../src/server/app.js";
-import { clearPendingOrder, pendingOrderKey } from "../src/shared/pending-order.js";
+import { clearPendingOrder, hasSentPendingOrder, markPendingOrderSent, pendingOrderKey } from "../src/shared/pending-order.js";
 
 // In-memory stand-in that enforces the unique key and rolls back like a transaction.
 function createDatabase({ stock = 5 } = {}) {
@@ -68,6 +68,7 @@ describe("duplicate order submissions", () => {
     assert.equal(first.status, 201);
     assert.equal(retry.status, 200);
     assert.equal(retry.body.order.orderNumber, first.body.order.orderNumber);
+    assert.deepEqual([first.body.replayed, retry.body.replayed], [false, true]);
     assert.equal(retry.body.order.idempotencyHash, undefined);
     assert.equal(db.state.orders.length, 1);
     assert.equal(db.state.stock, 3);
@@ -100,12 +101,16 @@ describe("duplicate order submissions", () => {
     assert.equal(db.state.orders.length, 1);
   });
 
-  it("keeps the same key in the browser until the order is confirmed or a day passes", () => {
+  it("never expires the browser key, and replaces it only when told to", (t) => {
     clearPendingOrder();
-    const first = pendingOrderKey(1000);
-    assert.equal(pendingOrderKey(2000), first);
-    assert.notEqual(pendingOrderKey(1000 + 25 * 60 * 60 * 1000), first);
+    assert.equal(hasSentPendingOrder(), false);
+    const first = pendingOrderKey();
+    markPendingOrderSent();
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 90 * 24 * 60 * 60 * 1000 });
+    assert.equal(pendingOrderKey(), first);
+    assert.equal(hasSentPendingOrder(), true);
     clearPendingOrder();
-    assert.notEqual(pendingOrderKey(2000), first);
+    assert.notEqual(pendingOrderKey(), first);
+    assert.equal(hasSentPendingOrder(), false);
   });
 });

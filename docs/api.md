@@ -30,7 +30,7 @@ The Express API is mounted at `/api/v1`. JSON errors use `{ "error": { "code": "
 }
 ```
 
-`idempotencyKey` is a required UUID, one per order attempt. Repeating a request with the same key and content returns the original order with status `200` and takes no further stock; a new order returns `201`. The same key with different content returns `409 ORDER_ALREADY_RECEIVED`. A unique database constraint enforces this.
+`idempotencyKey` is a required UUID, one per order attempt. Repeating a request with the same key and content returns the original order with status `200` and `"replayed": true`, and takes no further stock; a new order returns `201` and `"replayed": false`. Keys do not expire. The same key with different content returns `409 ORDER_ALREADY_RECEIVED`. A unique database constraint enforces this.
 
 `fulfilment` is `COLLECTION` or `DELIVERY`; delivery requires `deliveryAddress`. The server validates product availability and price, recalculates totals from PostgreSQL, reserves explicitly tracked stock, and returns a server-generated order number with status `PENDING`. That response means only that the request was recorded; it does not mean the business confirmed fulfilment or received payment. No payment details are accepted or stored.
 

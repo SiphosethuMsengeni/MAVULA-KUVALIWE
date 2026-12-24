@@ -1,7 +1,7 @@
-// One key per order attempt, kept until the server confirms it, so retries (even after a
-// reload) are recognised. Only a random ID is stored, never customer details.
+// One key per order attempt, so retries are recognised however much later they happen.
+// It is replaced only after the server's confirmation has been shown, or when the customer
+// asks for a separate new order. Only a random ID and a flag are stored, never customer details.
 const STORAGE_KEY = "mavula-pending-order";
-const LIFETIME_MS = 24 * 60 * 60 * 1000;
 let memory = null; // used when the browser blocks storage
 
 function randomUuid() {
@@ -13,18 +13,32 @@ function randomUuid() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function pendingOrderKey(now = Date.now()) {
-  let saved = memory;
+function read() {
   try {
-    saved = JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY)) || memory;
+    const saved = JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY));
+    if (saved?.key) return saved;
   } catch { /* storage blocked or unreadable */ }
-  if (saved?.key && now - saved.createdAt < LIFETIME_MS) return saved.key;
-  memory = { key: randomUuid(), createdAt: now };
-  try {
-    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(memory));
-  } catch { /* the in-memory copy still covers retries on this page */ }
-  return memory.key;
+  return memory;
 }
+
+function write(pending) {
+  memory = pending;
+  try {
+    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(pending));
+  } catch { /* the in-memory copy still covers retries on this page */ }
+}
+
+export function pendingOrderKey() {
+  const saved = read();
+  if (saved) return saved.key;
+  const key = randomUuid();
+  write({ key, sent: false });
+  return key;
+}
+
+// An order that may already have reached the server.
+export const hasSentPendingOrder = () => Boolean(read()?.sent);
+export const markPendingOrderSent = () => write({ key: pendingOrderKey(), sent: true });
 
 export function clearPendingOrder() {
   memory = null;
