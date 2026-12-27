@@ -54,8 +54,8 @@ function Header({ cartCount, onCart }) {
       <div className="announcement"><span>✦</span> ROOTED IN TRADITION · GUGULETHU, CAPE TOWN <span>✦</span></div>
       <div className="nav-wrap">
         <Link to="/" className="brand" onClick={closeMenu}>
-          <img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvalive logo" />
-          <span><strong>MAVULA <i>KUVALIVE</i></strong><small>IXHWELE LEMVELI · EST. 2025</small></span>
+          <img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvaliwe logo" />
+          <span><strong>MAVULA <i>KUVALIWE</i></strong><small>IXHWELE LEMVELI · EST. 2025</small></span>
         </Link>
         <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>☰</button>
         <nav className={menuOpen ? "main-nav nav-open" : "main-nav"}>
@@ -108,7 +108,7 @@ function ProductModal({ product, category, onClose, onAdd }) {
         <button className="icon-close" onClick={onClose} aria-label="Close product details">×</button>
         <ProductArtwork product={product} />
         <div className="detail-copy">
-          <span className="eyebrow">{product.type === "service" ? "VISIT & CONSULTATION" : category?.name || "MAVULA KUVALIVE"}</span>
+          <span className="eyebrow">{product.type === "service" ? "VISIT & CONSULTATION" : category?.name || "MAVULA KUVALIWE"}</span>
           <h2 id="detail-title">{product.name}</h2>
           {product.variant && <p className="product-variant-detail">{product.variant}</p>}
           <strong className="detail-price">{money(product.price)}</strong>
@@ -258,14 +258,14 @@ function Home({ products, categories, onAdd, onDetails, catalogLoading }) {
       <section className="hero">
         <div className="hero-content">
           <span className="eyebrow hero-eyebrow"><span className="sparkle">✳</span> GUGULETHU · CAPE TOWN</span>
-          <h1>Welcome to<br /><em>Mavula Kuvalive.</em></h1>
+          <h1>Welcome to<br /><em>Mavula Kuvaliwe.</em></h1>
           <p>Discover our collection of traditional products and services, thoughtfully shared with you from our home in Gugulethu.</p>
           <div className="hero-actions"><Link className="button button-gold" to="/catalog">Shop now <span>↗</span></Link><a className="button button-outline" href="#categories">Explore products</a></div>
           <div className="hero-note"><span className="note-line" /><span>Wamkelekile · You are welcome here</span></div>
         </div>
-        <div className="hero-art" aria-label="Mavula Kuvalive botanical brand illustration">
+        <div className="hero-art" aria-label="Mavula Kuvaliwe botanical brand illustration">
           <div className="hero-sun" /><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
-          <div className="hero-emblem"><span className="emblem-top">MAVULA KUVALIVE</span><div className="emblem-center"><img src="/images/business-logo.png" alt="Mavula Kuvalive business logo" /></div><span className="emblem-bottom">IXHWELE LEMVELI</span></div>
+          <div className="hero-emblem"><span className="emblem-top">MAVULA KUVALIWE</span><div className="emblem-center"><img src="/images/business-logo.png" alt="Mavula Kuvaliwe business logo" /></div><span className="emblem-bottom">IXHWELE LEMVELI</span></div>
           <span className="hero-stamp stamp-one">ROOTED<br />IN CARE</span><span className="hero-stamp stamp-two">EST.<br />2025</span>
         </div>
         <div className="hero-bottom-line"><span>TRADITION</span><span>✦</span><span>COMMUNITY</span><span>✦</span><span>CARE</span></div>
@@ -298,7 +298,7 @@ function Home({ products, categories, onAdd, onDetails, catalogLoading }) {
         <div className="offer-price-stack"><span>2 IN 1 <b>R150</b></span><span>3 IN 1 <b>R250</b></span><Link to="/catalog?category=siwasho-muthi">Browse products ↗</Link></div>
       </section>
 
-      <section className="section story-section" id="story"><div className="story-mark">MK</div><div><span className="eyebrow">OUR ROOTS · GUGULETHU</span><h2>Tradition, shared<br /><em>with a warm welcome.</em></h2><p>Mavula Kuvalive is a traditional herbalist in Gugulethu. Browse our advertised products and visit options, then message us to check current availability and make arrangements.</p><Link className="text-arrow" to="/catalog">Explore the catalogue ↗</Link></div></section>
+      <section className="section story-section" id="story"><div className="story-mark">MK</div><div><span className="eyebrow">OUR ROOTS · GUGULETHU</span><h2>Tradition, shared<br /><em>with a warm welcome.</em></h2><p>Mavula Kuvaliwe is a traditional herbalist in Gugulethu. Browse our advertised products and visit options, then message us to check current availability and make arrangements.</p><Link className="text-arrow" to="/catalog">Explore the catalogue ↗</Link></div></section>
 
       <section className="section location-section" id="location">
         <div className="location-copy">
@@ -310,7 +310,7 @@ function Home({ products, categories, onAdd, onDetails, catalogLoading }) {
         <div className="location-map">
           <iframe
             src={business.mapsEmbedUrl}
-            title="Mavula Kuvalive location"
+            title="Mavula Kuvaliwe location"
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
             allowFullScreen
@@ -424,7 +424,7 @@ function PrivacyNotice() {
       <h2>How it is used</h2><p>The information is used to record and respond to your order request, confirm availability and fulfilment, and let you check its status using your order reference and phone number.</p>
       <h2>Sharing and storage</h2><p>Order information is stored in the store's configured database. If you choose to continue in WhatsApp, the message and information you include are also handled by WhatsApp under its own terms. Hosting and infrastructure providers may process information to operate the service.</p>
       <h2>Retention and your choices</h2><p>The store should retain personal information only as long as needed for the stated purposes and applicable legal obligations. An automated deletion schedule is not configured in this release. You may ask to access, correct, or delete information by contacting the business on <a href={`tel:+${business.whatsapp}`}>{business.whatsappDisplay}</a>, subject to any legal record-keeping requirements.</p>
-      <h2>Contact</h2><p>Mavula Kuvalive, {business.address}. Contact by phone or WhatsApp at {business.whatsappDisplay}.</p>
+      <h2>Contact</h2><p>Mavula Kuvaliwe, {business.address}. Contact by phone or WhatsApp at {business.whatsappDisplay}.</p>
     </section>
   </main>;
 }
@@ -437,7 +437,7 @@ function TermsOfService() {
       <h2>Catalogue information</h2><p>Product names and prices are shown from the business-provided catalogue. Items with unclear or missing prices require confirmation. Product descriptions and health claims are not inferred by this website.</p>
       <h2>Order requests</h2><p>Submitting a request records it for the business to review. It is not an acceptance, stock guarantee, booking confirmation, or proof of payment. The business must confirm availability, delivery or collection arrangements, and any additional costs directly with you.</p>
       <h2>Payments</h2><p>This website does not process payments and does not ask for or store card details. Do not treat an order request as paid or completed.</p>
-      <h2>Contact</h2><p>For questions, contact Mavula Kuvalive at {business.whatsappDisplay} or visit {business.address}.</p>
+      <h2>Contact</h2><p>For questions, contact Mavula Kuvaliwe at {business.whatsappDisplay} or visit {business.address}.</p>
     </section>
   </main>;
 }
@@ -453,7 +453,7 @@ function Admin() {
 }
 
 function Footer() {
-  return <footer className="footer"><div className="footer-main"><div className="footer-brand"><img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvalive logo" /><span><strong>MAVULA KUVALIVE</strong><small>IXHWELE LEMVELI</small></span></div><p>Tradition, shared with a warm welcome.<br />Gugulethu · Cape Town</p><div className="footer-contact"><a href={`tel:+27210109147`}>Call {business.phone}</a><a href={`https://wa.me/${business.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp {business.whatsappDisplay} ↗</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MAVULA KUVALIVE</span><span>{business.address}</span><NavLink to="/track">Track order</NavLink><NavLink to="/privacy">Privacy</NavLink><NavLink to="/terms">Terms</NavLink><NavLink to="/admin">Store management</NavLink></div></footer>;
+  return <footer className="footer"><div className="footer-main"><div className="footer-brand"><img className="brand-seal" src="/images/business-logo.png" alt="Mavula Kuvaliwe logo" /><span><strong>MAVULA KUVALIWE</strong><small>IXHWELE LEMVELI</small></span></div><p>Tradition, shared with a warm welcome.<br />Gugulethu · Cape Town</p><div className="footer-contact"><a href={`tel:+27210109147`}>Call {business.phone}</a><a href={`https://wa.me/${business.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp {business.whatsappDisplay} ↗</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MAVULA KUVALIWE</span><span>{business.address}</span><NavLink to="/track">Track order</NavLink><NavLink to="/privacy">Privacy</NavLink><NavLink to="/terms">Terms</NavLink><NavLink to="/admin">Store management</NavLink></div></footer>;
 }
 
 export default function App() {

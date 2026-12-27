@@ -1,6 +1,6 @@
-# Mavula Kuvalive
+# Mavula Kuvaliwe
 
-Responsive React storefront for the Mavula Kuvalive botanical wellness business, with an Express REST API and a PostgreSQL/Prisma persistence layer.
+Responsive React storefront for the Mavula Kuvaliwe botanical wellness business, with an Express REST API and a PostgreSQL/Prisma persistence layer.
 
 ## Current functionality
 
