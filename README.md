@@ -47,6 +47,10 @@ npm run build
 npm start
 ```
 
+When updating an existing database, back it up and run `npx prisma migrate deploy` **before** starting the new server code. Never use `migrate dev` against production.
+
+To run the database tests, point `TEST_DATABASE_URL` at a disposable local database with migrations applied, then run `npm test`.
+
 ## Catalogue source and data
 
 - `src/data/catalog.js` holds the business-provided starter catalogue, category grouping, contact information, and source-listed variants. Unclear prices remain unpriced and flagged for confirmation; do not infer price, product benefits, or ingredients.

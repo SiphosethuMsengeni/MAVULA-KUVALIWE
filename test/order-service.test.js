@@ -10,6 +10,7 @@ function createFakeDatabase(product) {
       updateMany: async () => ({ count: 1 })
     },
     order: {
+      findUnique: async () => null,
       create: async ({ data }) => {
         createdOrder = data;
         return { orderNumber: data.orderNumber, status: "PENDING", total: data.total };
@@ -17,6 +18,7 @@ function createFakeDatabase(product) {
     }
   };
   return {
+    order: transaction.order,
     $transaction: async (callback) => callback(transaction),
     get createdOrder() { return createdOrder; }
   };
@@ -31,7 +33,8 @@ describe("guest order creation", () => {
       available: true,
       stock: null
     });
-    const order = await createOrder({
+    const { order } = await createOrder({
+      idempotencyKey: "00000000-0000-4000-8000-000000000001",
       customerName: "Test Customer",
       customerPhone: "+27 80 000 0000",
       fulfilment: "COLLECTION",
@@ -57,6 +60,7 @@ describe("guest order creation", () => {
 
     await assert.rejects(
       createOrder({
+        idempotencyKey: "00000000-0000-4000-8000-000000000002",
         customerName: "Test Customer",
         customerPhone: "+27 80 000 0000",
         fulfilment: "COLLECTION",

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { business, initialCategories, seedProducts } from "./data/catalog.js";
 import { apiRequest, fetchCatalog } from "./api/client.js";
+import { normalizePhone } from "./shared/phone.js";
+import { allowsWhatsAppFallback, buildOrderMessage, classifyApiError, findOrderProblem, statusLabel, whatsappUrl } from "./shared/order-messages.js";
+import { clearPendingOrder, hasSentPendingOrder, markPendingOrderSent, pendingOrderKey } from "./shared/pending-order.js";
 
 const STORAGE = {
   cart: "mavula-catalog-cart-v2"
@@ -58,9 +61,9 @@ function Header({ cartCount, onCart }) {
         <nav className={menuOpen ? "main-nav nav-open" : "main-nav"}>
           <NavLink to="/" end onClick={closeMenu}>Home</NavLink>
           <NavLink to="/catalog" onClick={closeMenu}>Shop all</NavLink>
-          <a href="/#categories" onClick={closeMenu}>Categories</a>
-          <a href="/#story" onClick={closeMenu}>Our story</a>
-          <a href="/#location" onClick={closeMenu}>Directions</a>
+          <Link to="/#categories" onClick={closeMenu}>Categories</Link>
+          <Link to="/#story" onClick={closeMenu}>Our story</Link>
+          <Link to="/#location" onClick={closeMenu}>Directions</Link>
           <NavLink className="admin-link" to="/admin" onClick={closeMenu}>Manage store</NavLink>
           <button className="bag-button" onClick={() => { onCart(); closeMenu(); }} aria-label={`Open basket with ${cartCount} items`}>
             Basket <span className="bag-count">{cartCount}</span>
@@ -127,17 +130,40 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [submittedOrder, setSubmittedOrder] = useState(null);
+  const [fallbackUrl, setFallbackUrl] = useState("");
+  const [alreadyReceived, setAlreadyReceived] = useState(false);
   const items = cart.map((entry) => ({ ...entry, product: products.find((item) => item.id === entry.id) })).filter((entry) => entry.product);
   const total = items.reduce((sum, item) => sum + (Number(item.product.price) || 0) * item.quantity, 0);
-  const updateCustomer = (event) => setCustomer({ ...customer, [event.target.name]: event.target.value });
+  const updateCustomer = (event) => {
+    setCustomer({ ...customer, [event.target.name]: event.target.value });
+    setSubmissionError("");
+    setFallbackUrl("");
+    setAlreadyReceived(false);
+  };
+  const finishOrder = () => {
+    clearPendingOrder();
+    onOrderCreated();
+  };
   const submitOrder = async (event) => {
     event.preventDefault();
-    setSubmitting(true);
     setSubmissionError("");
+    setFallbackUrl("");
+    setAlreadyReceived(false);
+    const availabilityProblem = findOrderProblem(items, customer);
+    const problem = hasSentPendingOrder() ? findOrderProblem(items, customer, { checkAvailability: false }) : availabilityProblem;
+    if (problem) {
+      setSubmissionError(problem);
+      return;
+    }
+    setSubmitting(true);
+    const message = (orderNumber, orderTotal) => buildOrderMessage({ businessName: business.name, orderNumber, items, total: orderTotal, customer });
     try {
+      const idempotencyKey = pendingOrderKey();
+      markPendingOrderSent();
       const result = await apiRequest("/api/v1/orders", {
         method: "POST",
         body: JSON.stringify({
+          idempotencyKey,
           customerName: customer.name,
           customerPhone: customer.phone,
           fulfilment: customer.fulfilment === "Delivery" ? "DELIVERY" : "COLLECTION",
@@ -148,26 +174,27 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
         })
       });
       const order = result.order;
-      const lines = items.map(({ product, quantity }) => `• ${product.name}${product.variant ? ` (${product.variant})` : ""} × ${quantity}`).join("\n");
-      const message = [
-        `Hello ${business.name}, I submitted order request ${order.orderNumber}:`,
-        "",
-        lines,
-        "",
-        `Total: ${money(order.total)}`,
-        `Name: ${customer.name}`,
-        `Customer WhatsApp: ${customer.phone}`,
-        `Preference: ${customer.fulfilment}`,
-        customer.fulfilment === "Delivery" ? `Address: ${customer.address}` : "",
-        customer.notes ? `Instructions: ${customer.notes}` : ""
-      ].filter(Boolean).join("\n");
+      if (!order?.orderNumber) throw new Error("Missing order reference.");
       setSubmittedOrder({
         ...order,
-        whatsappUrl: `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}`
+        replayed: result.replayed,
+        whatsappUrl: whatsappUrl(business.whatsapp, message(order.orderNumber, order.total))
       });
-      onOrderCreated();
+      // A repeat of an earlier order keeps its key and basket until the customer chooses.
+      if (!result.replayed) finishOrder();
     } catch (error) {
-      setSubmissionError(error.message);
+      const kind = classifyApiError(error);
+      if (allowsWhatsAppFallback(error) && availabilityProblem) {
+        setSubmissionError(availabilityProblem);
+      } else if (allowsWhatsAppFallback(error)) {
+        if (kind === "missing") console.error("Order service not found. Check the deployment and VITE_API_BASE_URL.", error.status);
+        setFallbackUrl(whatsappUrl(business.whatsapp, message(null, total)));
+      } else if (kind === "rejected") {
+        setAlreadyReceived(error.code === "ORDER_ALREADY_RECEIVED");
+        setSubmissionError(error.details?.[0]?.message || error.message);
+      } else {
+        setSubmissionError(`We couldn't place your order. Please try again, or call us on ${business.phone}.`);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -178,11 +205,16 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
         <div className="cart-head"><div><span className="eyebrow">YOUR SELECTION</span><h2 id="cart-title">{checkout ? "Order details" : "Your basket"}</h2></div><button className="icon-close" onClick={onClose} aria-label="Close basket">×</button></div>
         {submittedOrder ? <div className="order-result">
           <span className="order-result-icon">✓</span>
-          <h3>Order request recorded</h3>
+          <h3>{submittedOrder.replayed ? "We already have this order" : "Order request recorded"}</h3>
+          {submittedOrder.replayed && <p>It was received on {new Date(submittedOrder.createdAt).toLocaleDateString("en-ZA")}. No new order has been created.</p>}
           <p>Reference: <strong>{submittedOrder.orderNumber}</strong></p>
-          <p>Status: <strong>{submittedOrder.status}</strong>. The business still needs to confirm availability and fulfilment. No payment has been taken.</p>
+          <p>Status: <strong>{statusLabel(submittedOrder.status)}</strong>. The business still needs to confirm availability and fulfilment. No payment has been taken.</p>
           <a className="button button-whatsapp button-wide" href={submittedOrder.whatsappUrl} target="_blank" rel="noreferrer">Continue in WhatsApp ↗</a>
-          <Link className="back-link" to="/track" onClick={onClose}>Track this order</Link>
+          <Link className="back-link" to="/track" onClick={() => { if (submittedOrder.replayed) finishOrder(); onClose(); }}>Track this order</Link>
+          {submittedOrder.replayed && <>
+            <button className="back-link" type="button" onClick={() => { finishOrder(); onClose(); }}>Done, clear my basket</button>
+            <button className="back-link" type="button" onClick={() => { clearPendingOrder(); setSubmittedOrder(null); }}>Place it again as a separate new order</button>
+          </>}
         </div> : !checkout ? <>
           <div className="cart-items">
             {items.length === 0 && <div className="empty-cart"><span>✳</span><h3>Your basket is waiting</h3><p>Explore the catalogue and add something you love.</p></div>}
@@ -206,6 +238,11 @@ function CartDrawer({ cart, products, onChange, onClose, onOrderCreated }) {
           <div className="checkout-total"><span>Order total</span><strong>{money(total)}</strong></div>
           <label className="consent-row"><input type="checkbox" checked={privacyConsent} onChange={(event) => setPrivacyConsent(event.target.checked)} required /><span>I agree to the handling of my information described in the <Link to="/privacy" target="_blank">Privacy Notice</Link>.</span></label>
           {submissionError && <p className="form-error" role="alert">{submissionError}</p>}
+          {alreadyReceived && <button className="back-link" type="button" onClick={() => { clearPendingOrder(); setAlreadyReceived(false); setSubmissionError(""); }}>This is a separate new order</button>}
+          {fallbackUrl && <div className="order-fallback" role="alert">
+            <p className="form-error">We couldn't confirm your order online. Send it to us on WhatsApp instead. It is only sent once you press send in WhatsApp. Trying Submit again will not create a second online order.</p>
+            <a className="button button-whatsapp button-wide" href={fallbackUrl} target="_blank" rel="noreferrer">Send order on WhatsApp ↗</a>
+          </div>}
           <button className="button button-whatsapp button-wide" type="submit" disabled={submitting || !privacyConsent}>{submitting ? "Submitting order request…" : "Submit order request"}</button>
           <button className="back-link" type="button" onClick={() => setCheckout(false)}>← Back to basket</button>
         </form>}
@@ -324,18 +361,34 @@ function OrderTracking() {
   const [form, setForm] = useState({ orderNumber: "", phone: "" });
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const findOrder = async (event) => {
     event.preventDefault();
     setLoading(true);
     setError("");
+    setOffline(false);
     setOrder(null);
+    if (!normalizePhone(form.phone)) {
+      setError("Please enter a valid phone number, for example 082 123 4567 or +27 82 123 4567.");
+      setLoading(false);
+      return;
+    }
     try {
       const params = new URLSearchParams(form);
       setOrder(await apiRequest(`/api/v1/orders/track?${params.toString()}`));
     } catch (requestError) {
-      setError(requestError.message);
+      if (allowsWhatsAppFallback(requestError)) {
+        setOffline(true);
+        setError("Order tracking is unavailable right now. Please ask us about your order on WhatsApp.");
+      } else if (requestError.code === "ORDER_NOT_FOUND") {
+        setError("We couldn't find that order. Check the order reference and use the phone number you gave at checkout.");
+      } else if (classifyApiError(requestError) === "rejected") {
+        setError("Please check your order reference and phone number.");
+      } else {
+        setError(`We couldn't check your order. Please try again, or call us on ${business.phone}.`);
+      }
     } finally {
       setLoading(false);
     }
@@ -348,11 +401,12 @@ function OrderTracking() {
         <label>Order reference<input required value={form.orderNumber} onChange={(event) => setForm({ ...form, orderNumber: event.target.value })} autoComplete="off" /></label>
         <label>Checkout phone number<input required type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} autoComplete="tel" /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {offline && <a className="button button-whatsapp" href={whatsappUrl(business.whatsapp, `Hello ${business.name}, please update me on order ${form.orderNumber.trim()}.`)} target="_blank" rel="noreferrer">Ask on WhatsApp ↗</a>}
         <button className="button button-dark" type="submit" disabled={loading}>{loading ? "Looking up…" : "Check order status"}</button>
       </form>
       {order && <section className="tracking-result" aria-live="polite">
         <span className="eyebrow">ORDER {order.orderNumber}</span>
-        <h2>{order.status}</h2>
+        <h2>{statusLabel(order.status)}</h2>
         <p>Request total: {money(order.total)} · Submitted {new Date(order.createdAt).toLocaleDateString("en-ZA")}</p>
         <ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName}{item.productVariant ? ` (${item.productVariant})` : ""} × {item.quantity}</li>)}</ul>
         <p>The business must confirm availability and fulfilment. This status does not indicate payment.</p>
@@ -430,7 +484,12 @@ export default function App() {
     return () => { active = false; };
   }, []);
   useEffect(() => localStorage.setItem(STORAGE.cart, JSON.stringify(cart)), [cart]);
-  useEffect(() => { window.scrollTo(0, 0); setCartOpen(false); setActiveProduct(null); }, [location.pathname]);
+  useEffect(() => { setCartOpen(false); setActiveProduct(null); }, [location.pathname]);
+  useEffect(() => {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [location.key]);
   const addToCart = (product) => {
     if (!product.available || product.price == null) return;
     setCart((current) => {
@@ -440,11 +499,12 @@ export default function App() {
   };
   const changeQuantity = (id, quantity) => setCart((current) => quantity <= 0 ? current.filter((item) => item.id !== id) : current.map((item) => item.id === id ? { ...item, quantity } : item));
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
   const detailsCategory = categories.find((item) => item.id === activeProduct?.category);
   const clearCartAfterOrder = () => setCart([]);
   return <>
     <Header cartCount={cartCount} onCart={() => setCartOpen(true)} />
-    {catalogError && <div className="api-warning" role="status">The catalogue service is unavailable. Showing the business-provided starter list; order requests cannot be recorded until the service is online. {catalogError}</div>}
+    {catalogError && <div className="api-warning" role="status">The catalogue service is unavailable. We are showing our saved price list. You can still send your order to us on WhatsApp; prices and availability will be confirmed there.</div>}
     <Routes>
       <Route path="/" element={<Home products={products} categories={categories} onAdd={addToCart} onDetails={setActiveProduct} catalogLoading={catalogLoading} />} />
       <Route path="/catalog" element={<Catalog products={products} categories={categories} onAdd={addToCart} onDetails={setActiveProduct} catalogLoading={catalogLoading} />} />

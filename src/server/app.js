@@ -36,7 +36,8 @@ export function createApp({ database = prisma } = {}) {
     windowMs: 15 * 60 * 1000,
     limit: 120,
     standardHeaders: "draft-7",
-    legacyHeaders: false
+    legacyHeaders: false,
+    message: { error: { code: "RATE_LIMITED", message: "Too many requests. Please wait a few minutes and try again." } }
   }));
   app.use("/api", legacyEnquiryRouter);
   app.use("/api/v1", apiRouter);

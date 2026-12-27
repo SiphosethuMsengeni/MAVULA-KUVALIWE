@@ -461,3 +461,5 @@ h1,h2,h3,p { margin-top: 0; }
   .admin-notice { flex-direction:column;gap:3px; }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto!important;transition:none!important;animation:none!important; } }
+
+.order-fallback .button { margin-bottom:10px; }
